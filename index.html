@@ -43,10 +43,27 @@ function unpack(h){if(h[0]!=='1'||h.length<8)throw 0;const chk=h.slice(-4),bin=a
  for(let i=0;i<B.length;){const b=B[i++];if(b<128)s+=String.fromCharCode(b);else if(b<192)s+=String.fromCharCode(0xAC00+((b&63)<<8)+B[i++]);else{s+=String.fromCodePoint((B[i]<<16)+(B[i+1]<<8)+B[i+2]);i+=3}}
  if(hash(s).slice(0,4)!==chk)throw 0;return JSON.parse(s)}
 const one=s=>String(s??'').replace(/\s+/g,' ').trim();
+function validate(p){
+ if(!Array.isArray(p)||p.length!==5)throw 0;
+ const[code,name,from,date,items]=p;
+ if(typeof code!=='string'||!code.trim()||/[\u0000-\u001f\u007f]/.test(code)||typeof date!=='string')throw 0;
+ if([name,from].some(v=>v!=null&&typeof v!=='string'))throw 0;
+ const m=date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(!m)throw 0;
+ const y=+m[1],month=+m[2],day=+m[3],check=new Date(0);check.setUTCFullYear(y,month-1,day);
+ if(y<1||check.getUTCFullYear()!==y||check.getUTCMonth()!==month-1||check.getUTCDate()!==day)throw 0;
+ if(!Array.isArray(items)||!items.length)throw 0;
+ const normalized=items.map(x=>{
+  if(!Array.isArray(x)||x.length<4||x.length>6)throw 0;
+  if(typeof x[0]!=='string'||typeof x[1]!=='string'||!x[1].trim()||typeof x[3]!=='string')throw 0;
+  if([x[2],x[4],x[5]].some(v=>v!=null&&typeof v!=='string'))throw 0;
+  return[x[0],x[1],x[2]??'',x[3],x[4]??'',x[5]??''];
+ });
+ return[code,name??'',from??'',date,normalized];
+}
 let P=null;const A=[];
-try{P=unpack(location.hash.slice(1));if(!Array.isArray(P[4])||!P[4].length)throw 0}catch{P=null}
+try{P=validate(unpack(location.hash.slice(1)))}catch{P=null}
 const framed=window.parent!==window;
-if(!P){$('t').textContent='링크를 읽지 못했어요';$('d').textContent='링크가 중간에 잘린 것 같아요. 보낸 분에게 다시 보내 달라고 해주세요.'}
+if(!P){$('t').textContent='링크를 읽지 못했어요';$('d').textContent='내용을 확인할 수 없는 링크예요. 보낸 분에게 다시 보내 달라고 해주세요.'}
 else{
  const[code,name,from,date,items]=P,[,m,d]=date.split('-');
  $('t').textContent='이 내용이 맞나요?';
