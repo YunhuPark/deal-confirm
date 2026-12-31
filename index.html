@@ -78,9 +78,12 @@ else{
   y.onclick=()=>go(true);n.onclick=()=>go(false,1);set.push(go);
   return el('article',{},el('h2',{textContent:s}),el('div',{className:'v'},...(b?[el('s',{textContent:b}),' → ']:[]),v),el('div',{className:'s',textContent:[k==='미정'?'아직 정하지 않은 내용':k,o&&'담당 '+o,due&&'기한 '+due].filter(Boolean).join(', ')}),el('div',{className:'two'},y,n),lab)}));
  $('all').onclick=()=>set.forEach(f=>f(true));
- const sent=t=>{$('st').textContent=t;if(framed)parent.postMessage({ctxReply:reply()},'*')};
- $('copy').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(reply())}catch{const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);try{ok=document.execCommand('copy')}catch{ok=false}}
-  sent(ok?'복사했어요. 카톡 대화방으로 돌아가 붙여넣고 보내 주세요.':'복사가 막혔어요. 아래 답장을 길게 눌러 복사해 주세요.')};
+ const sent=(t,text)=>{$('st').textContent=t;if(framed)parent.postMessage({ctxReply:text},'*')};
+ $('copy').onclick=async()=>{if(!ready())return;const text=reply();let ok=true;
+  const changed=()=>{if(ready()&&reply()===text)return false;$('st').textContent='확인 내용이 바뀌었어요. 현재 답장을 다시 복사해 주세요.';return true};
+  try{await navigator.clipboard.writeText(text)}catch{if(changed())return;const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);try{ok=document.execCommand('copy')}catch{ok=false}}
+  if(changed())return;
+  sent(ok?'복사했어요. 카톡 대화방으로 돌아가 붙여넣고 보내 주세요.':'복사가 막혔어요. 아래 답장을 길게 눌러 복사해 주세요.',text)};
  if(navigator.share&&!framed){$('share').hidden=false;$('copy').classList.remove('go');$('share').onclick=async()=>{try{await navigator.share({text:reply()});$('st').textContent='보낼 대화방을 골랐다면 끝이에요.'}catch(e){if(e.name!=='AbortError')$('st').textContent='바로 보내기가 안 돼요. 답장 복사하기를 써 주세요.'}}}
  $('end').hidden=false;upd()}
 addEventListener('hashchange',()=>location.reload());

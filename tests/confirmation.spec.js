@@ -169,3 +169,30 @@ test('sharing uses only the mocked share handler', async ({ page }) => {
   await page.locator('#share').click();
   expect(await page.evaluate(() => window.shared)).toEqual([{ text: reply }]);
 });
+
+for (const fails of [false, true]) {
+  test(`changed answers invalidate a delayed clipboard result (failure=${fails})`, async ({ page }) => {
+    await page.addInitScript(() => {
+      window.copied = [];
+      window.fallbackCalls = 0;
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: text => {
+        window.copied.push(text);
+        return new Promise((resolve, reject) => { window.finishCopy = fail => fail ? reject(new Error('blocked')) : resolve(); });
+      } } });
+      document.execCommand = () => { window.fallbackCalls++; return true; };
+    });
+    const errors = await open(page, valid());
+    await page.locator('#all').click();
+    const original = await page.locator('#out').textContent();
+    await page.locator('#copy').click();
+    await page.waitForFunction(() => typeof window.finishCopy === 'function');
+    await page.locator('article').first().getByRole('button', { name: '달라요', exact: true }).click();
+    await page.locator('#n0').fill('금액을 다시 확인해야 해요');
+    await page.evaluate(fail => window.finishCopy(fail), fails);
+    await expect(page.locator('#st')).toContainText('바뀌었어요');
+    await expect(page.locator('#st')).toContainText('다시 복사');
+    expect(await page.evaluate(() => window.copied)).toEqual([original]);
+    expect(await page.evaluate(() => window.fallbackCalls)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+}
